@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB347"/>
+      <stop offset="1" stop-color="#FF5E1A"/>
+    </linearGradient>
+  </defs>
+  <!-- USB connector -->
+  <rect x="22" y="4" width="20" height="14" rx="2" fill="#2B2F3A"/>
+  <rect x="27" y="8" width="4" height="4" rx="1" fill="#ffffff"/>
+  <rect x="33" y="8" width="4" height="4" rx="1" fill="#ffffff"/>
+  <!-- body -->
+  <rect x="14" y="16" width="36" height="44" rx="8" fill="url(#g)"/>
+  <!-- anvil / spark -->
+  <path d="M32 26 L36 36 L46 37 L38 43 L41 53 L32 47 L23 53 L26 43 L18 37 L28 36 Z" fill="#ffffff" opacity="0.95"/>
+</svg>

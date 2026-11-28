@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux (GCC),    os: ubuntu-latest,  cc: gcc,   cxx: g++ }
+          - { name: Linux (Clang),  os: ubuntu-latest,  cc: clang, cxx: clang++ }
+          - { name: macOS,          os: macos-latest }
+          - { name: Windows (MSVC), os: windows-latest }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build zlib1g-dev liblzma-dev libzstd-dev \
+                                  dosfstools gdisk xorriso zstd xz-utils
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja xz zstd pkgconf || true
+
+      - name: Configure
+        shell: bash
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake -S . -B build -DBOOTFORGE_WARNINGS_AS_ERRORS=OFF
+          else
+            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBOOTFORGE_WARNINGS_AS_ERRORS=ON
+          fi
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Smoke-test the CLI
+        shell: bash
+        run: |
+          BIN=build/bootforge; [ -f build/Release/bootforge.exe ] && BIN=build/Release/bootforge.exe
+          "$BIN" --version
+          "$BIN" list --all || true
+          "$BIN" -q format smoke.img --size 64M --scheme gpt -y
+          "$BIN" info smoke.img
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bootforge-${{ runner.os }}-${{ matrix.cc || 'default' }}
+          path: |
+            build/bootforge
+            build/Release/bootforge.exe
+          if-no-files-found: ignore
+
+  sanitizers:
+    name: Linux (ASan + UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build zlib1g-dev liblzma-dev libzstd-dev dosfstools gdisk xorriso zstd
+      - run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+
+  windows-cross:
+    name: Windows (MinGW cross-compile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build mingw-w64
+      - run: cmake --preset windows-cross -G Ninja -DBOOTFORGE_BUILD_TESTS=OFF
+      - run: cmake --build --preset windows-cross
