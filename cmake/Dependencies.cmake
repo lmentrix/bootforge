@@ -8,6 +8,13 @@
 include(FetchContent)
 set(FETCHCONTENT_QUIET ON)
 
+# CMake 4 rejects projects declaring compatibility with CMake < 3.5, which
+# some dependencies still do (doctest 2.4.11: 3.0, zlib 1.3.1: 2.4.4). This
+# tells CMake to treat those declarations as 3.5. Ignored by CMake < 3.27.
+if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+endif()
+
 # --- CLI11: command-line parsing --------------------------------------------
 find_package(CLI11 2.3 CONFIG QUIET)
 if(NOT CLI11_FOUND)
